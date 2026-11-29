@@ -36,6 +36,22 @@ function M.dev_eligible(item, cfg)
   return cfg ~= nil and item.state == 'MERGED' and item.base_ref_name == cfg.branch and item.merge_commit_sha ~= nil
 end
 
+-- A merged PR whose checks finished and whose dev state can no longer change needs no more API calls.
+---@param item GitPipelinesItem
+---@param cfg GitPipelinesDevDeployConfig|nil
+---@return boolean
+local function is_settled(item, cfg)
+  local checks_done = item.summary_state == 'pass' or item.summary_state == 'fail' or item.summary_state == 'missing'
+  return item.state == 'MERGED' and checks_done and not item.review_error and not item.fetch_error
+    and (not M.dev_eligible(item, cfg) or item.dev_state == 'deployed')
+end
+
+---@param item GitPipelinesItem
+---@return string
+local function settled_key(item)
+  return string.format('%s#%s#%s', item.repo, item.number, item.merge_commit_sha or '')
+end
+
 ---@class GitPipelinesRefreshParams
 ---@field opts GitPipelinesConfig
 ---@field state GitPipelinesState
@@ -50,6 +66,7 @@ function M.new(params)
   local redraw = params.redraw
   local recompute_counts = params.recompute_counts
   local reviewer_logins = configured_reviewer_logins(opts)
+  local settled = {} ---@type table<string, GitPipelinesItem>
   local refresh
 
   ---@param success boolean
@@ -132,6 +149,20 @@ function M.new(params)
       end
 
       local hydrated = {}
+      local total = #items
+      local to_fetch = {}
+      for _, item in ipairs(items) do
+        local cached = item.state == 'MERGED' and settled[settled_key(item)]
+        if cached then
+          cached = vim.deepcopy(cached)
+          cached.worktree = item.worktree
+          table.insert(hydrated, cached)
+        else
+          table.insert(to_fetch, item)
+        end
+      end
+      items = to_fetch
+
       local next_index = 1
       local active = 0
       local runs_by_repo = {}
@@ -150,8 +181,10 @@ function M.new(params)
           done()
           return
         end
-        deploy.fetch_contains(item.repo, item.merge_commit_sha, latest.head_sha, function(contains)
-          item.dev_state = deploy.decide(item.merged_at, runs, contains)
+        deploy.fetch_contains(item.repo, item.merge_commit_sha, latest.head_sha, function(contains, err)
+          if not err then -- on a compare error the state is unknown: no badge
+            item.dev_state = deploy.decide(item.merged_at, runs, contains)
+          end
           done()
         end)
       end
@@ -194,7 +227,10 @@ function M.new(params)
 
                 active = active - 1
                 table.insert(hydrated, pr_item)
-                if active == 0 or #hydrated == #items then
+                if is_settled(pr_item, opts.dev_deploy) then
+                  settled[settled_key(pr_item)] = vim.deepcopy(pr_item)
+                end
+                if active == 0 or #hydrated == total then
                   github.sort_items(hydrated)
                   state.items = vim.deepcopy(hydrated)
                   recompute_counts()
