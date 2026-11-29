@@ -1,6 +1,7 @@
 local github = require 'git-pipelines.github'
 local util = require 'git-pipelines.util'
 local worktree = require 'git-pipelines.worktree'
+local deploy = require 'git-pipelines.deploy'
 
 local M = {}
 
@@ -26,6 +27,13 @@ local function configured_reviewer_logins(opts)
   end
 
   return logins
+end
+
+---@param item GitPipelinesItem
+---@param cfg GitPipelinesDevDeployConfig|nil
+---@return boolean
+function M.dev_eligible(item, cfg)
+  return cfg ~= nil and item.state == 'MERGED' and item.base_ref_name == cfg.branch and item.merge_commit_sha ~= nil
 end
 
 ---@class GitPipelinesRefreshParams
@@ -126,6 +134,27 @@ function M.new(params)
       local hydrated = {}
       local next_index = 1
       local active = 0
+      local runs_by_repo = {}
+
+      ---@param item GitPipelinesItem
+      ---@param done fun()
+      local function with_dev_state(item, done)
+        if not M.dev_eligible(item, opts.dev_deploy) then
+          done()
+          return
+        end
+        local runs = runs_by_repo[item.repo] or {}
+        local latest = deploy.latest_success(runs)
+        if not latest then
+          item.dev_state = deploy.decide(item.merged_at, runs, nil)
+          done()
+          return
+        end
+        deploy.fetch_contains(item.repo, item.merge_commit_sha, latest.head_sha, function(contains)
+          item.dev_state = deploy.decide(item.merged_at, runs, contains)
+          done()
+        end)
+      end
 
       local function maybe_finish()
         if next_index > #items and active == 0 then
@@ -158,24 +187,55 @@ function M.new(params)
                 pr_item.review_error = review_err
               end
 
-              active = active - 1
-              table.insert(hydrated, pr_item)
-              if active == 0 or #hydrated == #items then
-                github.sort_items(hydrated)
-                state.items = vim.deepcopy(hydrated)
-                recompute_counts()
-                redraw()
-              end
+              with_dev_state(pr_item, function()
+                if generation ~= state.generation then
+                  return
+                end
 
-              launch_more()
-              maybe_finish()
+                active = active - 1
+                table.insert(hydrated, pr_item)
+                if active == 0 or #hydrated == #items then
+                  github.sort_items(hydrated)
+                  state.items = vim.deepcopy(hydrated)
+                  recompute_counts()
+                  redraw()
+                end
+
+                launch_more()
+                maybe_finish()
+              end)
             end)
           end)
         end
       end
 
-      launch_more()
-      maybe_finish()
+      -- Fetch Dev deploy runs once per repo that has eligible merged PRs, then hydrate PRs.
+      local repos = {}
+      for _, item in ipairs(items) do
+        if M.dev_eligible(item, opts.dev_deploy) and not vim.tbl_contains(repos, item.repo) then
+          table.insert(repos, item.repo)
+        end
+      end
+
+      local waiting = #repos
+      if waiting == 0 then
+        launch_more()
+        maybe_finish()
+        return
+      end
+      for _, repo in ipairs(repos) do
+        deploy.fetch_runs(repo, opts.dev_deploy, function(runs)
+          if generation ~= state.generation then
+            return
+          end
+          runs_by_repo[repo] = runs or {} -- fetch errors are logged by json_command; PR just gets no badge
+          waiting = waiting - 1
+          if waiting == 0 then
+            launch_more()
+            maybe_finish()
+          end
+        end)
+      end
     end)
   end
 

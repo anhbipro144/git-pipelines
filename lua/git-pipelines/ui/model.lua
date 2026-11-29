@@ -86,8 +86,11 @@ end
 function M.pr_header(item, selected, icon_for, shorten)
   local checkbox = selected and '[x]' or '[ ]'
   local approval = item.review_approved and ' [approved]' or ''
-  return string.format('%s %s %s#%d %s%s', checkbox, icon_for(item.summary_state), repo_display_name(item.repo),
-    item.number, shorten(item.title, 80), approval)
+  local dev_icon = ({ deployed = icon_for 'pass', deploying = icon_for 'pending', failed = icon_for 'fail', waiting = '–' })
+    [item.dev_state or '']
+  local dev = dev_icon and string.format(' [dev %s]', dev_icon) or ''
+  return string.format('%s %s %s#%d %s%s%s', checkbox, icon_for(item.summary_state), repo_display_name(item.repo),
+    item.number, shorten(item.title, 80), approval, dev)
 end
 
 ---@param item GitPipelinesItem

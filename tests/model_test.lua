@@ -14,5 +14,34 @@ local function test_group_items()
   assert(#model.group_items { a } == 1, 'no empty other group')
 end
 
+local function test_pr_header_badges()
+  local icon_for = function(k)
+    return ({ pass = '✓', pending = '…', fail = '✗' })[k] or k
+  end
+  local shorten = function(t)
+    return t
+  end
+  local function header(dev_state)
+    return model.pr_header({ repo = 'o/fe', number = 1, title = 't', summary_state = 'pass', dev_state = dev_state },
+      false, icon_for, shorten)
+  end
+  assert(vim.endswith(header 'deployed', '[dev ✓]'), header 'deployed')
+  assert(vim.endswith(header 'deploying', '[dev …]'))
+  assert(vim.endswith(header 'failed', '[dev ✗]'))
+  assert(vim.endswith(header 'waiting', '[dev –]'))
+  assert(not header(nil):find('[dev', 1, true))
+end
+
+local function test_dev_eligible()
+  local refresh = require 'git-pipelines.refresh'
+  local cfg = { workflow = 'Dev deploy', branch = 'develop', merged_days = 3 }
+  assert(refresh.dev_eligible({ state = 'MERGED', base_ref_name = 'develop', merge_commit_sha = 'abc' }, cfg) == true)
+  assert(refresh.dev_eligible({ state = 'OPEN', base_ref_name = 'develop', merge_commit_sha = 'abc' }, cfg) == false)
+  assert(refresh.dev_eligible({ state = 'MERGED', base_ref_name = 'master', merge_commit_sha = 'abc' }, cfg) == false)
+  assert(refresh.dev_eligible({ state = 'MERGED', base_ref_name = 'develop' }, cfg) == false)
+end
+
 test_group_items()
+test_pr_header_badges()
+test_dev_eligible()
 print 'model_test: ok'

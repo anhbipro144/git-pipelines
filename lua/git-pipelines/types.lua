@@ -124,6 +124,11 @@
 ---@field review_approved boolean|nil
 ---@field approved_by string|nil
 ---@field worktree string|nil
+---@field state string|nil 'OPEN'|'MERGED'|'CLOSED'
+---@field merged_at string|nil
+---@field base_ref_name string|nil
+---@field merge_commit_sha string|nil
+---@field dev_state GitPipelinesDevState|nil
 
 ---@alias GitPipelinesDevState 'deployed'|'deploying'|'failed'|'waiting'
 

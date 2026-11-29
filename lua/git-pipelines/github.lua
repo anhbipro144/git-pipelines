@@ -50,6 +50,12 @@ query($searchQuery: String!, $limit: Int!, $cursor: String) {
         isDraft
         headRefOid
         headRefName
+        state
+        mergedAt
+        baseRefName
+        mergeCommit {
+          oid
+        }
         repository {
           nameWithOwner
         }
@@ -313,6 +319,10 @@ local function graphql_page(search_term, cursor, limit, cb)
           is_draft = node.isDraft,
           head_sha = node.headRefOid,
           head_ref_name = node.headRefName,
+          state = node.state,
+          merged_at = node.mergedAt ~= vim.NIL and node.mergedAt or nil,
+          base_ref_name = node.baseRefName,
+          merge_commit_sha = type(node.mergeCommit) == 'table' and node.mergeCommit.oid or nil,
           workflows = {},
         })
       end
@@ -332,6 +342,11 @@ function M.fetch_pull_requests(opts, cb)
 
   if vim.tbl_isempty(queries) then
     queries = { 'is:pr is:open author:@me archived:false' }
+  end
+
+  local merged_days = opts.dev_deploy and opts.dev_deploy.merged_days or 0
+  if merged_days > 0 then
+    table.insert(queries, require('git-pipelines.deploy').merged_search_query(merged_days, os.time()))
   end
 
   local function consume_query(index)
