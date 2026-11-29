@@ -41,7 +41,19 @@ local function test_dev_eligible()
   assert(refresh.dev_eligible({ state = 'MERGED', base_ref_name = 'develop' }, cfg) == false)
 end
 
+local function test_item_highlight()
+  local hl = model.item_highlight
+  assert(hl { summary_state = 'pass' } == 'GitPipelinesPass')
+  assert(hl { summary_state = 'pass', review_approved = true } == 'GitPipelinesApproved')
+  assert(hl { summary_state = 'pending', review_approved = true } == 'GitPipelinesApproved')
+  assert(hl { summary_state = 'pass', review_approved = true, dev_state = 'deployed' } == 'GitPipelinesDevDeployed')
+  assert(hl { summary_state = 'pass', dev_state = 'waiting' } == 'GitPipelinesPass')
+  assert(hl { summary_state = 'fail', review_approved = true, dev_state = 'deployed' } == 'GitPipelinesFail',
+    'a failing PR stays red')
+end
+
 test_group_items()
+test_item_highlight()
 test_pr_header_badges()
 test_dev_eligible()
 print 'model_test: ok'

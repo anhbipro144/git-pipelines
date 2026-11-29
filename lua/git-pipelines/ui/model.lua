@@ -96,14 +96,20 @@ end
 ---@param item GitPipelinesItem
 ---@return string
 function M.item_highlight(item)
+  if item.summary_state == 'fail' then
+    return 'GitPipelinesFail'
+  end
+  if item.dev_state == 'deployed' then
+    return 'GitPipelinesDevDeployed'
+  end
+  if item.review_approved then
+    return 'GitPipelinesApproved'
+  end
   if item.summary_state == 'pass' then
     return 'GitPipelinesPass'
   end
   if item.summary_state == 'pending' then
     return 'GitPipelinesPending'
-  end
-  if item.summary_state == 'fail' then
-    return 'GitPipelinesFail'
   end
 
   return 'GitPipelinesHeader'

@@ -25,6 +25,8 @@ local function define_highlights()
   vim.api.nvim_set_hl(0, 'GitPipelinesPass', { default = true, link = 'DiagnosticOk' })
   vim.api.nvim_set_hl(0, 'GitPipelinesPending', { default = true, link = 'DiagnosticWarn' })
   vim.api.nvim_set_hl(0, 'GitPipelinesFail', { default = true, link = 'DiagnosticError' })
+  vim.api.nvim_set_hl(0, 'GitPipelinesApproved', { default = true, link = 'Statement' })
+  vim.api.nvim_set_hl(0, 'GitPipelinesDevDeployed', { default = true, link = 'Special' })
   vim.api.nvim_set_hl(0, 'GitPipelinesError', { default = true, link = 'DiagnosticError' })
   vim.api.nvim_set_hl(0, 'GitPipelinesMuted', { default = true, link = 'Normal' })
 end
