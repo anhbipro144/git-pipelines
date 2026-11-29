@@ -19,6 +19,11 @@ return {
   notify = true,
   worktree_root = '~/persona/mix-nprd-repo',
   worktree_exclude_submodules = { 'magenta' },
+  dev_deploy = {
+    workflow = 'Dev deploy',
+    branch = 'develop',
+    merged_days = 3,
+  },
   nprd_internal = {
     command = 'gog',
     space = 'spaces/AAQA0O9TFxs',

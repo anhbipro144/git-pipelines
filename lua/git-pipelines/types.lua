@@ -62,6 +62,7 @@
 ---@field notify? boolean
 ---@field worktree_root? string
 ---@field worktree_exclude_submodules? string[]
+---@field dev_deploy? GitPipelinesDevDeployConfig
 ---@field nprd_internal? GitPipelinesNprdConfig
 ---@field icons? GitPipelinesUserIcons
 ---@field float? GitPipelinesUserFloatConfig
@@ -79,6 +80,7 @@
 ---@field notify boolean
 ---@field worktree_root string
 ---@field worktree_exclude_submodules string[]
+---@field dev_deploy GitPipelinesDevDeployConfig
 ---@field nprd_internal GitPipelinesNprdConfig
 ---@field icons GitPipelinesIcons
 ---@field float GitPipelinesFloatConfig
@@ -122,6 +124,19 @@
 ---@field review_approved boolean|nil
 ---@field approved_by string|nil
 ---@field worktree string|nil
+
+---@alias GitPipelinesDevState 'deployed'|'deploying'|'failed'|'waiting'
+
+---@class GitPipelinesDevDeployConfig
+---@field workflow string
+---@field branch string
+---@field merged_days integer
+
+---@class GitPipelinesDeployRun
+---@field head_sha string
+---@field status string
+---@field conclusion string|nil
+---@field created_at string
 
 ---@class GitPipelinesWorktreeIndex
 ---@field by_branch table<string, string>

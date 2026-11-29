@@ -250,6 +250,8 @@ local function json_command(cmd, cb)
   end))
 end
 
+M.json_command = json_command
+
 ---@param cmd string[]
 ---@param cb fun(output: string|nil, err: string|nil)
 local function text_command(cmd, cb)
