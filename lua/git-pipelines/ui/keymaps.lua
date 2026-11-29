@@ -91,17 +91,17 @@ function M.setup(buf, params)
   end, map_opts('Rerun failed workflow'))
 
   vim.keymap.set('n', 'n', function()
-    local meta = current_meta(ui)
-    if on_send_prs then
+    if not on_send_prs then
+      return
+    end
+    local selected = selected_in_state_order()
+    if #selected > 0 then
+      on_send_prs(selected)
+    else
+      local meta = current_meta(ui)
       on_send_prs(meta and meta.pr)
     end
-  end, map_opts('Send PR under cursor to NPRD Internal'))
-
-  vim.keymap.set('n', 'N', function()
-    if on_send_prs then
-      on_send_prs(selected_in_state_order())
-    end
-  end, map_opts('Send selected PRs to NPRD Internal'))
+  end, map_opts('Send selected PRs (or PR under cursor) to NPRD Internal'))
 
   vim.keymap.set('n', 'x', function()
     local meta = current_meta(ui)
