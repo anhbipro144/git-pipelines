@@ -39,6 +39,9 @@ are tedious to fix by hand.
   - Read `.gitmodules` once to get each submodule's path and its `owner/repo` (from the URL).
   - For each worktree and each submodule that is checked out there, read `branch --show-current` and
     `rev-parse HEAD`.
+  - Also index every **local branch** of each submodule checkout (loose `refs/heads` and `packed-refs`). Worktrees get
+    reused for the next ticket, so a PR's branch can exist there without being checked out. A checked-out branch
+    wins over a branch that is only present.
   - That gives an index of `(repo, branch) → worktree` and `(repo, sha) → worktree`.
 - **Matching a PR:** first by `(item.repo, head_ref_name)`. If that fails, by `(item.repo, head_sha)`, because
   submodules are often in detached HEAD (seen in several worktrees today).

@@ -95,6 +95,27 @@ function M.parse_head(text)
   return {}
 end
 
+---@param gitdir string
+---@return string[]
+function M.list_branches(gitdir)
+  local seen = {}
+  local heads = vim.fs.joinpath(gitdir, 'refs/heads')
+  if vim.fn.isdirectory(heads) == 1 then
+    for name, kind in vim.fs.dir(heads, { depth = math.huge }) do
+      if kind == 'file' then
+        seen[name] = true
+      end
+    end
+  end
+  for line in vim.gsplit(read_file(vim.fs.joinpath(gitdir, 'packed-refs')) or '', '\n', { plain = true }) do
+    local name = line:match '^%x+ refs/heads/(.+)$'
+    if name then
+      seen[name] = true
+    end
+  end
+  return vim.tbl_keys(seen)
+end
+
 ---@param root string
 ---@param exclude string[]
 ---@return GitPipelinesWorktreeIndex
@@ -125,19 +146,32 @@ function M.build_index(root, exclude)
     return not skip[sub.path]
   end, M.parse_gitmodules(modules))
 
+  local function add(map, key, worktree)
+    map[key] = map[key] or worktree -- first worktree wins on duplicates
+  end
+
+  local checkouts = {}
   for _, worktree in ipairs(M.parse_porcelain(result.stdout)) do
     for _, sub in ipairs(subs) do
       local gitdir = M.resolve_gitdir(vim.fs.joinpath(worktree, sub.path))
-      local head = gitdir and M.parse_head(read_file(vim.fs.joinpath(gitdir, 'HEAD')) or '') or {}
-      -- First worktree wins when two check out the same branch/commit.
-      if head.branch then
-        local key = sub.repo .. '\0' .. head.branch
-        index.by_branch[key] = index.by_branch[key] or worktree
+      if gitdir then
+        table.insert(checkouts, { worktree = worktree, repo = sub.repo, gitdir = gitdir })
+        local head = M.parse_head(read_file(vim.fs.joinpath(gitdir, 'HEAD')) or '')
+        if head.branch then
+          add(index.by_branch, sub.repo .. '\0' .. head.branch, worktree)
+        end
+        if head.sha then
+          add(index.by_sha, sub.repo .. '\0' .. head.sha, worktree)
+        end
       end
-      if head.sha then
-        local key = sub.repo .. '\0' .. head.sha
-        index.by_sha[key] = index.by_sha[key] or worktree
-      end
+    end
+  end
+
+  -- Worktrees get reused for the next ticket, so a PR's branch may exist there without being checked out.
+  -- Checked-out branches (above) take priority over these.
+  for _, checkout in ipairs(checkouts) do
+    for _, branch in ipairs(M.list_branches(checkout.gitdir)) do
+      add(index.by_branch, checkout.repo .. '\0' .. branch, checkout.worktree)
     end
   end
 

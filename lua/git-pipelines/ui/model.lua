@@ -122,6 +122,33 @@ function M.workflow_highlight(workflow)
   return 'GitPipelinesMuted'
 end
 
+---@param items GitPipelinesItem[]
+---@return {name: string, items: GitPipelinesItem[]}[]
+function M.group_items(items)
+  local groups = {}
+  local by_path = {}
+  local other = { name = 'other', items = {} }
+
+  for _, item in ipairs(items) do
+    if item.worktree then
+      local group = by_path[item.worktree]
+      if not group then
+        group = { name = vim.fs.basename(item.worktree), items = {} }
+        by_path[item.worktree] = group
+        table.insert(groups, group)
+      end
+      table.insert(group.items, item)
+    else
+      table.insert(other.items, item)
+    end
+  end
+
+  if #other.items > 0 then
+    table.insert(groups, other)
+  end
+  return groups
+end
+
 ---@param params table
 ---@return GitPipelinesUiRow[]
 function M.build(params)
@@ -169,49 +196,52 @@ function M.build(params)
     return rows
   end
 
-  for _, item in ipairs(state.items) do
-    local selected = is_selected and is_selected(item) or false
-    table.insert(rows, row(M.pr_header(item, selected, icon_for, shorten), { url = item.url, kind = 'pr', pr = item },
-      M.item_highlight(item)))
+  for _, group in ipairs(M.group_items(state.items)) do
+    table.insert(rows, row('▸ ' .. group.name, nil, 'GitPipelinesTitle'))
+    for _, item in ipairs(group.items) do
+      local selected = is_selected and is_selected(item) or false
+      table.insert(rows, row(M.pr_header(item, selected, icon_for, shorten), { url = item.url, kind = 'pr', pr = item },
+        M.item_highlight(item)))
 
-    local summary = string.format('  workflows: %d   %s%d   %s%d   %s%d%s', #item.workflows, icon_for 'pass',
-      item.passing_count or 0, icon_for 'pending', item.pending_count or 0, icon_for 'fail', item.failing_count or 0,
-      item.is_draft and '   draft' or '')
-    table.insert(rows, row(summary, { kind = 'summary', pr = item }, 'GitPipelinesSummary'))
+      local summary = string.format('  workflows: %d   %s%d   %s%d   %s%d%s', #item.workflows, icon_for 'pass',
+        item.passing_count or 0, icon_for 'pending', item.pending_count or 0, icon_for 'fail', item.failing_count or 0,
+        item.is_draft and '   draft' or '')
+      table.insert(rows, row(summary, { kind = 'summary', pr = item }, 'GitPipelinesSummary'))
 
-    if item.fetch_error then
-      table.insert(rows,
-        row('  error: ' .. shorten(item.fetch_error, 92), { kind = 'error', pr = item }, 'GitPipelinesError'))
-    elseif item.review_error then
-      table.insert(rows,
-        row('  review status unavailable: ' .. shorten(item.review_error, 76), { kind = 'review_error', pr = item },
-          'GitPipelinesMuted'))
-    end
-
-    if not item.fetch_error and vim.tbl_isempty(item.workflows) then
-      table.insert(rows, row('  no workflow runs found for the current PR head SHA', { kind = 'empty', pr = item },
-        'GitPipelinesMuted'))
-    elseif not item.fetch_error then
-      local limit = math.min(opts.max_workflows_per_pr, #item.workflows)
-      for index = 1, limit do
-        local workflow = item.workflows[index]
-        local duration_str = workflow_duration(workflow)
-        local name = shorten(workflow.name, math.max(1, 66 - #duration_str)) .. duration_str
-        local workflow_line = string.format('    %s %-18s %s', icon_for(workflow.state), shorten(workflow.label, 18),
-          name)
-
+      if item.fetch_error then
         table.insert(rows,
-          row(workflow_line, { url = workflow.url, kind = 'workflow', pr = item, workflow = workflow },
-            M.workflow_highlight(workflow)))
+          row('  error: ' .. shorten(item.fetch_error, 92), { kind = 'error', pr = item }, 'GitPipelinesError'))
+      elseif item.review_error then
+        table.insert(rows,
+          row('  review status unavailable: ' .. shorten(item.review_error, 76), { kind = 'review_error', pr = item },
+            'GitPipelinesMuted'))
       end
 
-      if #item.workflows > limit then
-        table.insert(rows, row(string.format('    … and %d more workflow(s)', #item.workflows - limit),
-          { kind = 'overflow', pr = item }, 'GitPipelinesMuted'))
+      if not item.fetch_error and vim.tbl_isempty(item.workflows) then
+        table.insert(rows, row('  no workflow runs found for the current PR head SHA', { kind = 'empty', pr = item },
+          'GitPipelinesMuted'))
+      elseif not item.fetch_error then
+        local limit = math.min(opts.max_workflows_per_pr, #item.workflows)
+        for index = 1, limit do
+          local workflow = item.workflows[index]
+          local duration_str = workflow_duration(workflow)
+          local name = shorten(workflow.name, math.max(1, 66 - #duration_str)) .. duration_str
+          local workflow_line = string.format('    %s %-18s %s', icon_for(workflow.state), shorten(workflow.label, 18),
+            name)
+
+          table.insert(rows,
+            row(workflow_line, { url = workflow.url, kind = 'workflow', pr = item, workflow = workflow },
+              M.workflow_highlight(workflow)))
+        end
+
+        if #item.workflows > limit then
+          table.insert(rows, row(string.format('    … and %d more workflow(s)', #item.workflows - limit),
+            { kind = 'overflow', pr = item }, 'GitPipelinesMuted'))
+        end
       end
+
+      table.insert(rows, row('', nil, nil))
     end
-
-    table.insert(rows, row('', nil, nil))
   end
 
   return rows

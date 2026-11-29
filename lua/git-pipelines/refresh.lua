@@ -1,5 +1,6 @@
 local github = require 'git-pipelines.github'
 local util = require 'git-pipelines.util'
+local worktree = require 'git-pipelines.worktree'
 
 local M = {}
 
@@ -115,6 +116,11 @@ function M.new(params)
         recompute_counts()
         finish(true)
         return
+      end
+
+      local index = worktree.build_index(vim.fn.expand(opts.worktree_root or ''), opts.worktree_exclude_submodules)
+      for _, item in ipairs(items) do
+        item.worktree = worktree.match(index, item)
       end
 
       local hydrated = {}

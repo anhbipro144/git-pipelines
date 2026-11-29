@@ -88,6 +88,25 @@ local function test_match()
   assert(wt.match(index, { repo = 'o/bff', head_ref_name = 'feat/x', head_sha = 'abc' }) == nil)
 end
 
+local function test_list_branches()
+  local dir = tmpdir()
+  vim.fn.mkdir(dir .. '/refs/heads/feature', 'p')
+  vim.fn.writefile({ 'abc' }, dir .. '/refs/heads/develop')
+  vim.fn.writefile({ 'abc' }, dir .. '/refs/heads/feature/CNPRD-35813-route-type-filter')
+  vim.fn.writefile({
+    '# pack-refs with: peeled fully-peeled sorted',
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa refs/heads/bugfix/CNPRD-1-old',
+    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb refs/remotes/origin/develop',
+    'cccccccccccccccccccccccccccccccccccccccc refs/heads/develop',
+  }, dir .. '/packed-refs')
+  local branches = wt.list_branches(dir)
+  table.sort(branches)
+  assert(vim.deep_equal(branches, { 'bugfix/CNPRD-1-old', 'develop', 'feature/CNPRD-35813-route-type-filter' }),
+    vim.inspect(branches))
+  assert(vim.deep_equal(wt.list_branches(dir .. '/missing'), {}))
+end
+
+test_list_branches()
 test_parse_porcelain()
 test_parse_gitmodules()
 test_parse_head()
