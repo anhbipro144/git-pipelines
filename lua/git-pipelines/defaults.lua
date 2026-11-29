@@ -17,6 +17,8 @@ return {
   max_workflows_per_pr = 10,
   install_default_statusline = false,
   notify = true,
+  worktree_root = '~/persona/mix-nprd-repo',
+  worktree_exclude_submodules = { 'magenta' },
   nprd_internal = {
     command = 'gog',
     space = 'spaces/AAQA0O9TFxs',

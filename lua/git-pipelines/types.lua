@@ -60,6 +60,8 @@
 ---@field max_workflows_per_pr? integer
 ---@field install_default_statusline? boolean
 ---@field notify? boolean
+---@field worktree_root? string
+---@field worktree_exclude_submodules? string[]
 ---@field nprd_internal? GitPipelinesNprdConfig
 ---@field icons? GitPipelinesUserIcons
 ---@field float? GitPipelinesUserFloatConfig
@@ -75,6 +77,8 @@
 ---@field max_workflows_per_pr integer
 ---@field install_default_statusline boolean
 ---@field notify boolean
+---@field worktree_root string
+---@field worktree_exclude_submodules string[]
 ---@field nprd_internal GitPipelinesNprdConfig
 ---@field icons GitPipelinesIcons
 ---@field float GitPipelinesFloatConfig
@@ -117,6 +121,11 @@
 ---@field review_error string|nil
 ---@field review_approved boolean|nil
 ---@field approved_by string|nil
+---@field worktree string|nil
+
+---@class GitPipelinesWorktreeIndex
+---@field by_branch table<string, string>
+---@field by_sha table<string, string>
 
 ---@class GitPipelinesState
 ---@field items GitPipelinesItem[]
