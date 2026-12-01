@@ -321,10 +321,13 @@ function M.setup(user_opts)
       M.send_to_nprd(prs)
     end,
     on_hide_pr = function(pr)
-      if hidden.hide(state, opts, pr, hidden.path()) then
-        redraw()
-      else
+      if not pr or pr.state ~= 'MERGED' then
         notify('Only merged PRs can be hidden', vim.log.levels.WARN)
+        return
+      end
+      local question = string.format('Hide %s#%d %s?', pr.repo:match '[^/]+$' or pr.repo, pr.number, pr.title or '')
+      if vim.fn.confirm(question, '&Yes\n&No', 2) == 1 and hidden.hide(state, opts, pr, hidden.path()) then
+        redraw()
       end
     end,
     on_request_copilot_review = function(pr)
