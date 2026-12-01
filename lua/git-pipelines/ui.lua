@@ -12,6 +12,7 @@ local namespace = vim.api.nvim_create_namespace('git-pipelines')
 ---@field shorten fun(text: unknown, max_width: integer): string
 ---@field on_refresh fun()
 ---@field on_send_prs fun(prs: GitPipelinesItem[]|GitPipelinesItem|nil)|nil
+---@field on_hide_pr fun(pr: GitPipelinesItem|nil)|nil
 ---@field on_request_copilot_review fun(pr: GitPipelinesItem|nil)|nil
 ---@field on_show_copilot_review_comments fun(pr: GitPipelinesItem|nil)|nil
 ---@field on_show_failed_workflow_log fun(pr: GitPipelinesItem|nil, workflow: GitPipelinesWorkflow|nil)|nil
@@ -212,6 +213,7 @@ function M.new(params)
       open_url = open_url,
       on_refresh = params.on_refresh,
       on_send_prs = params.on_send_prs,
+      on_hide_pr = params.on_hide_pr,
       on_request_copilot_review = params.on_request_copilot_review,
       on_show_copilot_review_comments = params.on_show_copilot_review_comments,
       on_show_failed_workflow_log = params.on_show_failed_workflow_log,

@@ -191,7 +191,7 @@ function M.build(params)
   end
 
   table.insert(rows, row(
-    'Keys: <CR>/o open, R rerun failed, L show log, x select, n notify (selected or cursor), r refresh',
+    'Keys: <CR>/o open, R rerun failed, L show log, x select, n notify (selected or cursor), d hide merged, r refresh',
     nil, 'GitPipelinesMuted'))
   table.insert(rows, row('', nil, nil))
 

@@ -103,6 +103,13 @@ function M.setup(buf, params)
     end
   end, map_opts('Send selected PRs (or PR under cursor) to NPRD Internal'))
 
+  vim.keymap.set('n', 'd', function()
+    local meta = current_meta(ui)
+    if params.on_hide_pr and meta and meta.pr then
+      params.on_hide_pr(meta.pr)
+    end
+  end, map_opts('Hide merged PR under cursor'))
+
   vim.keymap.set('n', 'x', function()
     local meta = current_meta(ui)
     if meta and meta.pr then

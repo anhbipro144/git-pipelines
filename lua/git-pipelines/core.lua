@@ -2,6 +2,7 @@ local autocmds = require 'git-pipelines.autocmds'
 local commands = require 'git-pipelines.commands'
 local defaults = require 'git-pipelines.defaults'
 local github = require 'git-pipelines.github'
+local hidden = require 'git-pipelines.hidden'
 local nprd = require 'git-pipelines.nprd'
 local refresh_module = require 'git-pipelines.refresh'
 local state_module = require 'git-pipelines.state'
@@ -39,6 +40,8 @@ function M.setup(user_opts)
   ---@type GitPipelinesConfig
   local opts = vim.tbl_deep_extend('force', vim.deepcopy(defaults), user_opts or {})
   local state = state_module.new()
+  opts.blacklist = opts.blacklist or {}
+  opts.blacklist.prs = vim.list_extend(opts.blacklist.prs or {}, hidden.load(hidden.path()))
 
   _G.GitPipelines = M
 
@@ -316,6 +319,13 @@ function M.setup(user_opts)
     end,
     on_send_prs = function(prs)
       M.send_to_nprd(prs)
+    end,
+    on_hide_pr = function(pr)
+      if hidden.hide(state, opts, pr, hidden.path()) then
+        redraw()
+      else
+        notify('Only merged PRs can be hidden', vim.log.levels.WARN)
+      end
     end,
     on_request_copilot_review = function(pr)
       M.request_copilot_review(pr)
