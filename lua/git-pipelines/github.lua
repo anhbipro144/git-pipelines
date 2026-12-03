@@ -140,20 +140,6 @@ local function is_blacklisted(item, blacklist)
   return false
 end
 
----@param summary_state GitPipelinesSummaryState|nil
----@return integer
-local function summary_rank(summary_state)
-  local ranks = {
-    fail = 1,
-    pending = 2,
-    missing = 3,
-    unknown = 4,
-    pass = 5,
-  }
-
-  return ranks[summary_state] or 99
-end
-
 ---@param workflow_state GitPipelinesWorkflowState|nil
 ---@return integer
 local function workflow_rank(workflow_state)
@@ -728,12 +714,6 @@ end
 ---@param items GitPipelinesItem[]
 function M.sort_items(items)
   table.sort(items, function(a, b)
-    local a_rank = summary_rank(a.summary_state)
-    local b_rank = summary_rank(b.summary_state)
-    if a_rank ~= b_rank then
-      return a_rank < b_rank
-    end
-
     return (a.updated_at or '') > (b.updated_at or '')
   end)
 
