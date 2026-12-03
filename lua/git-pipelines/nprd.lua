@@ -19,12 +19,6 @@ local function pr_label(pr)
   return string.format('%s#%s', repo_display_name(pr.repo), tostring(pr.number or ''))
 end
 
----@param pr GitPipelinesItem
----@return string
-local function pr_link(pr)
-  return string.format('<%s|%s>', pr.url, pr_label(pr))
-end
-
 ---@param reviewer GitPipelinesNprdReviewer
 ---@return string, string
 local function pronouns_for(reviewer)
@@ -47,7 +41,7 @@ end
 local function message_for(pr_url, config, mention, reviewer)
   local reviewer_pronoun, sender_pronoun = pronouns_for(reviewer)
 
-  local message = config.message or 'Nhờ {reviewer_pronoun} <{mention}> check giúp {sender_pronoun} <{url}|PR này> nha'
+  local message = config.message or 'Nhờ {reviewer_pronoun} <{mention}> check giúp {sender_pronoun} {url} nha'
   local rendered = message
     :gsub('{mention}', mention)
     :gsub('{url}', pr_url)
@@ -74,7 +68,7 @@ local function message_for_prs(prs, config, mention, reviewer)
   table.insert(messages, '')
 
   for _, pr in ipairs(prs) do
-    table.insert(messages, pr_link(pr))
+    table.insert(messages, pr.url)
   end
 
   return table.concat(messages, '\n')

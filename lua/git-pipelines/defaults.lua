@@ -36,7 +36,7 @@ return {
     mention = 'users/103484726831388426055',
     -- github_login = 'reviewer-github-login',
     -- relationship = 'senior',
-    message = 'Nhờ {reviewer_pronoun} <{mention}> check giúp {sender_pronoun} <{url}|PR này> nha',
+    message = 'Nhờ {reviewer_pronoun} <{mention}> check giúp {sender_pronoun} {url} nha',
   },
   icons = {
     pass = '✓',
