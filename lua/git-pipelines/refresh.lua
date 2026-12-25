@@ -37,14 +37,13 @@ function M.dev_eligible(item, cfg)
   return cfg ~= nil and item.state == 'MERGED' and item.base_ref_name == cfg.branch and item.merge_commit_sha ~= nil
 end
 
--- A merged PR whose checks finished and whose dev state can no longer change needs no more API calls.
+-- A merged PR whose checks passed and whose dev state can no longer change needs no more API calls.
+-- Other results are not final: a failure can be rerun or have workflows still running, and an empty list can be a blip.
 ---@param item GitPipelinesItem
 ---@param cfg GitPipelinesDevDeployConfig|nil
 ---@return boolean
 local function is_settled(item, cfg)
-  local checks_done = item.summary_state == 'pass' or item.summary_state == 'fail' or item.summary_state == 'missing'
-  checks_done = checks_done and (item.pending_count or 0) == 0 -- 'fail' can still have workflows running
-  return item.state == 'MERGED' and checks_done and not item.review_error and not item.fetch_error
+  return item.state == 'MERGED' and item.summary_state == 'pass' and not item.review_error and not item.fetch_error
     and (not M.dev_eligible(item, cfg) or item.dev_state == 'deployed')
 end
 

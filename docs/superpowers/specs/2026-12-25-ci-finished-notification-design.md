@@ -47,8 +47,9 @@ The existing `notify = false` option turns the banners off too.
   still be running.
 - A failed fetch keeps the remembered pending state, so the banner is delayed rather than lost.
 - A new push starts tracking afresh; the old commit gets no banner.
-- `is_settled` must also require no pending workflows. Otherwise a merged PR with one failure is cached while its
-  other workflows are still running, and its finish is never seen.
+- `is_settled` caches a merged PR only when its checks passed. A failure can still have workflows running or be rerun,
+  and an empty workflow list can be a blip; caching those would lose the banner. Cost: merged PRs that failed or have
+  no workflows are checked on every refresh while listed (3 days by default).
 - Use the 10s timer (`refresh_pending_ms`) whenever any PR has `pending_count` above zero, not only when
   `counts.pending` is, so an early failure does not slow the checks to 30s.
 - Applies to every PR the dashboard fetches. Hidden and blacklisted PRs are already left out.

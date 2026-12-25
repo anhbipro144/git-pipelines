@@ -171,10 +171,50 @@ local function test_finished_ci_sends_banner()
   assert(off == 0, 'notify = false turns banners off')
 end
 
+-- Feeds one workflow result per refresh for the same merged PR and returns how many banners were sent.
+local function merged_banners(results)
+  reset()
+  compare_result = { true, nil }
+  local dir, send = ci_notify.dir, ci_notify.send
+  local count, marker_dir = 0, vim.fn.tempname()
+  ci_notify.dir = function()
+    return marker_dir
+  end
+  ci_notify.send = function()
+    count = count + 1
+  end
+  local _, run = new_refresh { notify = true }
+  for _, result in ipairs(results) do
+    workflow_result = result
+    run()
+  end
+  ci_notify.dir, ci_notify.send = dir, send
+  return count
+end
+
+local function test_merged_pr_survives_empty_workflow_list()
+  local empty = { summary_state = 'missing', pending_count = 0, workflows = {} }
+  local count = merged_banners { still_running, empty, finished }
+  assert(count == 1, 'empty list was cached as final, banners: ' .. count)
+end
+
+local function test_merged_pr_rerun_sends_banner()
+  local rerun = { { id = 1, run_attempt = 2 } }
+  local count = merged_banners {
+    still_running,
+    finished,
+    { summary_state = 'pending', pending_count = 1, workflows = rerun },
+    { summary_state = 'pass', pending_count = 0, workflows = rerun },
+  }
+  assert(count == 2, 'failed result was cached as final, banners: ' .. count)
+end
+
 test_compare_error_no_badge()
 test_final_merged_pr_is_cached()
 test_waiting_merged_pr_is_refetched()
 test_merged_pr_with_running_workflows_is_refetched()
 test_running_workflow_keeps_fast_timer()
 test_finished_ci_sends_banner()
+test_merged_pr_survives_empty_workflow_list()
+test_merged_pr_rerun_sends_banner()
 print 'refresh_test: ok'
