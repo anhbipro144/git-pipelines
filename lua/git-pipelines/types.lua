@@ -94,6 +94,7 @@
 
 ---@class GitPipelinesWorkflow
 ---@field id integer|string|nil
+---@field run_attempt integer|nil
 ---@field name string
 ---@field event string|nil
 ---@field status string|nil

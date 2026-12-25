@@ -416,6 +416,7 @@ function M.fetch_workflows_for_pr(item, cb)
         seen[key] = true
         table.insert(workflows, {
           id = run.id,
+          run_attempt = run.run_attempt,
           name = run.name or 'workflow',
           event = run.event,
           status = run.status,
