@@ -3,9 +3,14 @@ local github = require 'git-pipelines.github'
 local deploy = require 'git-pipelines.deploy'
 local util = require 'git-pipelines.util'
 local refresh_mod = require 'git-pipelines.refresh'
+local ci_notify = require 'git-pipelines.ci_notify'
 
 local calls
 local compare_result
+local workflow_result
+
+local still_running = { summary_state = 'fail', pending_count = 1, workflows = { { id = 1, run_attempt = 1 } } }
+local finished = { summary_state = 'fail', pending_count = 0, workflows = { { id = 1, run_attempt = 1 } } }
 
 -- Async stubs (vim.schedule) so the refresh chain runs the way it does with real gh calls.
 local function later(fn)
@@ -28,9 +33,7 @@ end
 github.fetch_workflows_for_pr = function(item, cb)
   calls.workflows = calls.workflows + 1
   later(function()
-    item.summary_state = 'pass'
-    item.workflows = {}
-    cb(item)
+    cb(vim.tbl_extend('force', item, workflow_result))
   end)
 end
 github.fetch_reviewer_approval = function(_, _, cb)
@@ -52,14 +55,17 @@ deploy.fetch_contains = function(_, _, _, cb)
   end)
 end
 
-local function new_refresh()
+---@param over table|nil extra opts
+local function new_refresh(over)
   local state = { enabled = true, generation = 0, items = {}, counts = { pending = 0 } }
   local refresh = refresh_mod.new {
-    opts = {
+    opts = vim.tbl_extend('force', {
       concurrent_requests = 4,
+      refresh_ms = 30000,
+      refresh_pending_ms = 10000,
       worktree_root = '/nonexistent',
       dev_deploy = { workflow = 'Dev deploy', branch = 'develop', merged_days = 3 },
-    },
+    }, over or {}),
     state = state,
     redraw = function() end,
     recompute_counts = function() end,
@@ -75,6 +81,7 @@ end
 
 local function reset()
   calls = { workflows = 0, approval = 0, runs = 0, compare = 0 }
+  workflow_result = { summary_state = 'pass', pending_count = 0, workflows = {} }
 end
 
 local function test_compare_error_no_badge()
@@ -106,7 +113,68 @@ local function test_waiting_merged_pr_is_refetched()
   assert(calls.compare == 2 and calls.workflows == 2, vim.inspect(calls))
 end
 
+local function test_merged_pr_with_running_workflows_is_refetched()
+  reset()
+  compare_result = { true, nil }
+  workflow_result = still_running
+  local _, run = new_refresh()
+  run()
+  run()
+  assert(calls.workflows == 2, 'cached while a workflow was still running')
+end
+
+local function test_running_workflow_keeps_fast_timer()
+  reset()
+  compare_result = { true, nil }
+  workflow_result = still_running
+  local interval
+  local state, run = new_refresh()
+  state.timer = {
+    is_closing = function()
+      return false
+    end,
+    stop = function() end,
+    start = function(_, ms)
+      interval = ms
+    end,
+  }
+  run()
+  assert(interval == 10000, 'one failed, one running: got ' .. tostring(interval))
+  workflow_result = finished
+  run()
+  assert(interval == 30000, 'all finished: got ' .. tostring(interval))
+end
+
+local function test_finished_ci_sends_banner()
+  local dir, send = ci_notify.dir, ci_notify.send
+  local function banners(notify)
+    reset()
+    compare_result = { true, nil }
+    local count = 0
+    local marker_dir = vim.fn.tempname()
+    ci_notify.dir = function()
+      return marker_dir
+    end
+    ci_notify.send = function()
+      count = count + 1
+    end
+    local _, run = new_refresh { notify = notify }
+    workflow_result = still_running
+    run()
+    workflow_result = finished
+    run()
+    return count
+  end
+  local on, off = banners(true), banners(false)
+  ci_notify.dir, ci_notify.send = dir, send
+  assert(on == 1, 'expected one banner, got ' .. on)
+  assert(off == 0, 'notify = false turns banners off')
+end
+
 test_compare_error_no_badge()
 test_final_merged_pr_is_cached()
 test_waiting_merged_pr_is_refetched()
+test_merged_pr_with_running_workflows_is_refetched()
+test_running_workflow_keeps_fast_timer()
+test_finished_ci_sends_banner()
 print 'refresh_test: ok'

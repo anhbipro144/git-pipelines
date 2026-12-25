@@ -2,6 +2,7 @@ local github = require 'git-pipelines.github'
 local util = require 'git-pipelines.util'
 local worktree = require 'git-pipelines.worktree'
 local deploy = require 'git-pipelines.deploy'
+local ci_notify = require 'git-pipelines.ci_notify'
 
 local M = {}
 
@@ -42,6 +43,7 @@ end
 ---@return boolean
 local function is_settled(item, cfg)
   local checks_done = item.summary_state == 'pass' or item.summary_state == 'fail' or item.summary_state == 'missing'
+  checks_done = checks_done and (item.pending_count or 0) == 0 -- 'fail' can still have workflows running
   return item.state == 'MERGED' and checks_done and not item.review_error and not item.fetch_error
     and (not M.dev_eligible(item, cfg) or item.dev_state == 'deployed')
 end
@@ -67,6 +69,7 @@ function M.new(params)
   local recompute_counts = params.recompute_counts
   local reviewer_logins = configured_reviewer_logins(opts)
   local settled = {} ---@type table<string, GitPipelinesItem>
+  local observe_ci = opts.notify and ci_notify.new(ci_notify.dir(), ci_notify.send)
   local refresh
 
   ---@param success boolean
@@ -84,10 +87,10 @@ function M.new(params)
     redraw()
 
     if state.timer and not state.timer:is_closing() and state.enabled then
-      local interval = opts.refresh_ms
-      if state.counts.pending > 0 then
-        interval = opts.refresh_pending_ms
-      end
+      local running = vim.iter(state.items):any(function(item)
+        return (item.pending_count or 0) > 0
+      end)
+      local interval = running and opts.refresh_pending_ms or opts.refresh_ms
       state.timer:stop()
       state.timer:start(interval, 0, vim.schedule_wrap(function()
         refresh(false)
@@ -207,6 +210,10 @@ function M.new(params)
           github.fetch_workflows_for_pr(item, function(pr_item)
             if generation ~= state.generation then
               return
+            end
+
+            if observe_ci then
+              observe_ci(pr_item)
             end
 
             github.fetch_reviewer_approval(pr_item, reviewer_logins, function(approved, approved_by, review_err)
